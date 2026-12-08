@@ -1,0 +1,13 @@
+# Core data engineering
+pandas
+numpy
+
+# Local analytical database
+duckdb
+
+# Embeddings and semantic search
+sentence-transformers
+
+# Automated testing
+pytest
+pytest-cov
