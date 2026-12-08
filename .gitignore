@@ -1,0 +1,11 @@
+.venv/
+.idea/
+__pycache__/
+.pytest_cache/
+.DS_Store
+.env
+
+# Confidential assignment materials
+*.docx
+company_metadata.json
+tech_news.csv
