@@ -1,13 +1,20 @@
-# Core data engineering
+# Data engineering
 pandas
 numpy
+pyarrow
 
-# Local analytical database
+# Analytical warehouse
 duckdb
 
-# Embeddings and semantic search
+# Configuration
+PyYAML
+
+# Entity resolution
+rapidfuzz
+
+# AI and semantic search
 sentence-transformers
 
-# Automated testing
+# Testing
 pytest
 pytest-cov

@@ -9,3 +9,11 @@ __pycache__/
 *.docx
 company_metadata.json
 tech_news.csv
+
+# Generated runtime storage
+warehouse/*.duckdb
+warehouse/*.duckdb.wal
+data/landing/
+data/bronze/
+data/silver/
+data/quarantine/
