@@ -17,11 +17,9 @@ import logging
 import sys
 from pathlib import Path
 
-from arr_pipeline.orchestration import runner
+from arr_pipeline import runner
 from arr_pipeline.settings import Settings
-
-# Sources the pipeline knows about. Kept in sync with contracts/sources.py.
-KNOWN_SOURCES = ["company_metadata", "tech_news"]
+from arr_pipeline.common.source_config import load_sources, get_enabled_sources
 
 # Stages that `--stop-after` accepts. More are added as later phases are built.
 KNOWN_STAGES = ["ingest"]
@@ -59,7 +57,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     # ingest: load one specific file into bronze
     ingest_cmd = commands.add_parser("ingest", help="load one file into bronze")
-    ingest_cmd.add_argument("--source", required=True, choices=KNOWN_SOURCES)
+    ingest_cmd.add_argument("--source", required=True,
+                            help="Source name registered in sources.yaml")
     ingest_cmd.add_argument("--file", required=True, type=Path)
 
     # status: show what has been loaded so far
@@ -78,11 +77,33 @@ def handle_run(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def handle_ingest(args: argparse.Namespace, settings: Settings) -> int:
-    if not args.file.exists():
+
+    # Retrieve active source names from the configuration registry.
+    sources = load_sources(settings.sources_config_path)
+    enabled_sources = get_enabled_sources(sources)
+    source_names = [source["source_name"] for source in enabled_sources]
+
+    # Reject unknown or disabled sources.
+    if args.source not in source_names:
+        print(f"Unknown or disabled source: {args.source}", file=sys.stderr)
+        return 1
+
+    # Ensure the explicitly supplied input is a valid file.
+    if not args.file.is_file():
         print(f"File not found: {args.file}", file=sys.stderr)
         return 1
-    delivery = runner.Delivery(source=args.source, path=args.file.resolve())
-    summary = runner.run_pipeline(settings, deliveries=[delivery], stop_after="ingest")
+
+    delivery = runner.Delivery(
+        source=args.source,
+        path=args.file.resolve()
+    )
+
+    summary = runner.run_pipeline(
+        settings,
+        deliveries=[delivery],
+        stop_after="ingest"
+    )
+
     return print_summary(summary)
 
 

@@ -1,0 +1,101 @@
+# ============================================================
+# Metadata-driven ingestion configuration
+# All paths are relative to the pipeline runtime root.
+# ============================================================
+
+config_version: 1
+
+sources:
+
+  # ==========================================================
+  # SRC001 - Company Metadata
+  # ==========================================================
+
+  - source_id: SRC001
+    source_name: company_metadata
+    vendor: yipitdata
+    enabled: true
+    priority: 1
+
+    source:
+      path: data/inbox/company_metadata
+      format: json
+      file_pattern: "*.json"
+
+      reader_options:
+        encoding: utf-8
+        structure: keyed_object
+        key_field: company_name
+
+    landing:
+      path: data/landing/company_metadata
+
+    target:
+      path: data/bronze/company_metadata
+      format: parquet
+      write_mode: append
+      partition_by:
+        - ingest_date
+        - batch_id
+
+    contract:
+      schema_version: 1
+      feed_type: snapshot
+      business_key:
+        - company_name
+
+      required_fields:
+        - company_name
+        - founded_year
+        - headquarters
+        - employee_count
+        - industry
+        - is_public
+        - stock_ticker
+
+  # ==========================================================
+  # SRC002 - Technology News
+  # ==========================================================
+
+  - source_id: SRC002
+    source_name: tech_news
+    vendor: yipitdata
+    enabled: true
+    priority: 2
+
+    source:
+      path: data/inbox/tech_news
+      format: csv
+      file_pattern: "*.csv"
+
+      reader_options:
+        encoding: utf-8
+        delimiter: ","
+        header: true
+
+    landing:
+      path: data/landing/tech_news
+
+    target:
+      path: data/bronze/tech_news
+      format: parquet
+      write_mode: append
+      partition_by:
+        - ingest_date
+        - batch_id
+
+    contract:
+      schema_version: 1
+      feed_type: incremental
+      business_key:
+        - article_id
+
+      required_fields:
+        - article_id
+        - title
+        - company_name
+        - published_date
+        - category
+        - revenue
+        - summary
+        - url

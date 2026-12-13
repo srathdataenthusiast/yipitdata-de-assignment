@@ -54,6 +54,11 @@ class Settings:
     # BLOCK 03: Data lake paths
     # -----------------------------------------------------------------------
     @property
+    def sources_config_path(self) -> Path:
+        """Location of the source configuration registry."""
+        return REPO_ROOT / "configs" / "sources.yaml"
+
+    @property
     def data_dir(self) -> Path:
         return self.root / "data"
 
