@@ -1,6 +1,26 @@
 """
-Load and validate source to target metadata driven source configuration for ingestion framework.
+Metadata-Driven Source Configuration
+------------------------------------
+
+Loads and validates source-to-target mappings defined in sources.yaml.
+
+Responsibilities:
+    - Load registered vendors and source datasets.
+    - Retrieve source paths, file formats and reader options.
+    - Retrieve Landing and Bronze destination configurations.
+    - Validate source registrations and schema contracts.
+    - Filter enabled sources and determine processing priority.
+
+Design Purpose:
+    Decouple source-specific configurations from the ingestion logic.
+    New vendors and datasets using supported formats can be onboarded
+    through YAML configuration without modifying the ingestion engine.
+
+This module manages configuration metadata only. Physical file discovery,
+file reading, data validation and persistence are handled by the
+respective pipeline components.
 """
+
 from pathlib import Path
 import yaml
 
@@ -165,16 +185,23 @@ def validate_sources(sources: list[dict]) -> None:
 
 
 def get_enabled_sources(sources: list[dict]) -> list[dict]:
-    """Retrieve active sources in their configured processing order."""
+    """
+    Retrieve active source registrations in their configured execution order.
+
+    Allows sources to be enabled or disabled through YAML without
+    modifying the ingestion logic. Processing priority determines
+    the order in which registered sources are ingested.
+    """
 
     enabled_sources = []
 
-    # Exclude sources that are disabled in the YAML configuration.
+    # Select only active sources eligible for the current ingestion run.
     for source in sources:
         if source["enabled"] is True:
             enabled_sources.append(source)
 
-    # Process sources according to their configured priority.
+    # Sort sources by ascending priority to maintain execution order
+    # and support dependencies between source datasets.
     enabled_sources.sort(key=lambda source: source["priority"])
 
     return enabled_sources

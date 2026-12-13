@@ -22,10 +22,10 @@ from arr_pipeline.common.database import transaction
 # ---------------------------------------------------------------------------
 
 def start_run(
-    con: duckdb.DuckDBPyConnection,
-    run_id: str,
-    started_at: datetime,
-    command: str = "run"
+        con: duckdb.DuckDBPyConnection,
+        run_id: str,
+        started_at: datetime,
+        command: str = "run"
 ) -> None:
     """Register a new pipeline execution."""
 
@@ -41,11 +41,11 @@ def start_run(
 
 
 def finish_run(
-    con: duckdb.DuckDBPyConnection,
-    run_id: str,
-    status: str,
-    error: str | None,
-    finished_at: datetime
+        con: duckdb.DuckDBPyConnection,
+        run_id: str,
+        status: str,
+        error: str | None,
+        finished_at: datetime
 ) -> None:
     """Persist the final execution status and failure details."""
 
@@ -66,9 +66,9 @@ def finish_run(
 # ---------------------------------------------------------------------------
 
 def find_batch(
-    con: duckdb.DuckDBPyConnection,
-    source_id: str,
-    file_name: str
+        con: duckdb.DuckDBPyConnection,
+        source_id: str,
+        file_name: str
 ) -> dict | None:
     """Check whether the incoming file is already registered."""
 
@@ -97,10 +97,10 @@ def find_batch(
 # ---------------------------------------------------------------------------
 
 def register_batch(
-    con: duckdb.DuckDBPyConnection,
-    source: dict,
-    file_name: str,
-    run_id: str
+        con: duckdb.DuckDBPyConnection,
+        source: dict,
+        file_name: str,
+        run_id: str
 ) -> dict:
     """Register a new delivery or retrieve an existing batch."""
 
@@ -110,7 +110,6 @@ def register_batch(
 
         # Retry failed or interrupted deliveries using the original batch ID.
         if existing["status"] in ("FAILED", "RECEIVED"):
-
             con.execute(
                 """
                 UPDATE meta.batch_manifest
@@ -160,9 +159,9 @@ def register_batch(
 
 
 def record_landing(
-    con: duckdb.DuckDBPyConnection,
-    batch_id: str,
-    landing_path: str
+        con: duckdb.DuckDBPyConnection,
+        batch_id: str,
+        landing_path: str
 ) -> None:
     """Record the location of the archived source file."""
 
@@ -182,9 +181,9 @@ def record_landing(
 # ---------------------------------------------------------------------------
 
 def reconcile_counts(
-    rows_received: int,
-    rows_loaded: int,
-    rows_rejected: int
+        rows_received: int,
+        rows_loaded: int,
+        rows_rejected: int
 ) -> None:
     """Ensure every incoming record is accounted for."""
 
@@ -203,11 +202,11 @@ def reconcile_counts(
 # ---------------------------------------------------------------------------
 
 def record_metrics(
-    con: duckdb.DuckDBPyConnection,
-    run_id: str,
-    batch_id: str,
-    stage: str,
-    metrics: dict
+        con: duckdb.DuckDBPyConnection,
+        run_id: str,
+        batch_id: str,
+        stage: str,
+        metrics: dict
 ) -> None:
     """Persist record counts and processing statistics."""
 
@@ -215,7 +214,6 @@ def record_metrics(
 
     # Store each metric independently for monitoring and reconciliation.
     for metric, value in metrics.items():
-
         con.execute(
             """
             INSERT INTO meta.stage_metrics
@@ -231,14 +229,14 @@ def record_metrics(
 # ---------------------------------------------------------------------------
 
 def finish_batch(
-    con: duckdb.DuckDBPyConnection,
-    batch_id: str,
-    run_id: str,
-    status: str,
-    rows_received: int | None = None,
-    rows_loaded: int | None = None,
-    rows_rejected: int | None = None,
-    error: str | None = None
+        con: duckdb.DuckDBPyConnection,
+        batch_id: str,
+        run_id: str,
+        status: str,
+        rows_received: int | None = None,
+        rows_loaded: int | None = None,
+        rows_rejected: int | None = None,
+        error: str | None = None
 ) -> None:
     """Finalize batch status and persist processing metrics."""
 
@@ -324,8 +322,32 @@ def status_report(con: duckdb.DuckDBPyConnection) -> str:
     ).fetchdf()
 
     return (
-        "Pipeline Runs:\n"
-        + runs.to_string(index=False)
-        + "\n\nBatch Manifest:\n"
-        + batches.to_string(index=False)
+            "Pipeline Runs:\n"
+            + runs.to_string(index=False)
+            + "\n\nBatch Manifest:\n"
+            + batches.to_string(index=False)
     )
+
+
+# ---------------------------------------------------------------------------
+# BLOCK 08: Retrieve original batch registration date
+# ---------------------------------------------------------------------------
+
+
+def get_batch_date(con, batch_id: str):
+
+    """Get the original batch date to reuse the same Bronze location during retries."""
+
+    result = con.execute(
+        """
+        SELECT CAST(registered_at AS DATE)
+        FROM meta.batch_manifest
+        WHERE batch_id = ?
+        """,
+        [batch_id]
+    ).fetchone()
+
+    if result is None:
+        raise ValueError(f"Batch not found: {batch_id}")
+
+    return result[0]
