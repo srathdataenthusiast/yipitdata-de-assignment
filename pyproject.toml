@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "arr-pipeline"
+version = "0.1.0"
+description = "Incremental pipeline: tech-news articles -> company ARR observations + semantic search."
+requires-python = ">=3.11"
+
+[project.scripts]
+arr-pipeline = "arr_pipeline.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

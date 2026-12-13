@@ -4,6 +4,9 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 .env
+*.egg-info/
+build/
+dist/
 
 # Confidential assignment materials
 *.docx
