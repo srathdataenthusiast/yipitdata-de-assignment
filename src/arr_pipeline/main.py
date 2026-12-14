@@ -31,7 +31,12 @@ from arr_pipeline.processing.bronze_to_silver import (
 from arr_pipeline.processing.silver_to_gold import (
     run_silver_to_gold
 )
+from arr_pipeline.ai.embeddings import generate_embeddings
 
+from arr_pipeline.serving.exports import (
+    export_warehouse_tables,
+    export_ai_articles
+)
 logger = logging.getLogger(__name__)
 
 
@@ -201,7 +206,7 @@ def run_pipeline(settings: Settings, args) -> int:
             # STAGE 03: Silver -> Gold
             # ===============================================================
 
-            if stop_after == "gold":
+            if stop_after in ("gold","serving"):
                 logger.info("Starting Stage 03: Silver to Gold")
 
                 run_silver_to_gold(
@@ -215,7 +220,19 @@ def run_pipeline(settings: Settings, args) -> int:
             # STAGE 04: Embeddings and CSV exports
             # ===============================================================
 
-            # Pending implementation.
+            if stop_after == "serving":
+                logger.info("Starting Stage 04: Serving")
+
+                # Export modeled warehouse tables.
+                export_warehouse_tables(con, settings)
+
+                # Generate embeddings and related article IDs.
+                generate_embeddings(con)
+
+                # Export the qualifying AI article dataset.
+                export_ai_articles(con, settings)
+
+                logger.info("Stage 04: Serving completed")
 
             # ===============================================================
             # STEP 04: Finalize successful execution
@@ -289,8 +306,8 @@ def main():
 
     run_parser.add_argument(
         "--stop-after",
-        choices=["ingest", "silver", "gold"],
-        default="gold",
+        choices=["ingest", "silver", "gold","serving"],
+        default="serving",
         help="Final pipeline stage to execute"
     )
 
