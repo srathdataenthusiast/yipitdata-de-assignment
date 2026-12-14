@@ -20,3 +20,14 @@ data/landing/
 data/bronze/
 data/silver/
 data/quarantine/
+
+# Additional runtime directories
+data/_staging/
+data/inbox/
+data/raw/
+outputs/embeddings/
+
+# Test coverage and notebook artifacts
+.coverage
+htmlcov/
+.ipynb_checkpoints/

@@ -1,29 +1,271 @@
-# Data Architecture Document
+# Data Architecture and Design Decisions
 
-## 1. Business Requirements
+[YipitData assignment README](../README.md) · [Setup guide](../setup.md) · [Warehouse review SQL](../sql/queries/warehouse_review.sql)
 
-## 2. Functional and Non-Functional Requirements
+## 1. Purpose and scope
 
-## 3. High-Level Architecture
+The pipeline turns technology news and company reference data into a reproducible warehouse of reported ARR observations. It preserves the source evidence, handles inconsistent formats, and serves both analytical queries and semantic search. The implementation is a local batch pipeline; the production design in Section 9 is a proposed evolution, not a deployed system.
 
-## 4. Source Data Analysis
+The main use case is to answer: **What ARR did an article report for a company, on what date, and where did that value come from?** The supplied revenue is interpreted as ARR for this exercise. It is not independently verified revenue or a company master-data attribute.
 
-## 5. Data Model and Table Grain
+## 2. End-to-end architecture
 
-## 6. Data Processing and Transformation
+```mermaid
+flowchart TD
+    A[Inbox: CSV and JSON] --> B[Landing: archived original files]
+    B --> C[Bronze: batch-partitioned Parquet]
+    C --> D[Silver: standardized companies and articles]
+    D --> E[Gold: company and article dimensions, ARR fact]
+    E --> F[Warehouse CSV exports]
+    E --> G[AI: embeddings and related article IDs]
+    E --> H[AI article export]
+    G --> H
+    G --> I[Semantic and hybrid search]
+    E --> I
+    M[Metadata: runs, batch manifest, stage metrics] -.-> B
+    M -.-> C
+    M -.-> D
+```
 
-## 7. Data Quality and Validation
+| Layer | Storage | Responsibility |
+| --- | --- | --- |
+| Inbox | Local files | Receive source deliveries |
+| Landing | Original JSON and CSV files | Preserve the received source in a batch-specific directory |
+| Bronze | Parquet | Structural validation, append-oriented batch storage and record lineage |
+| Silver | DuckDB | Standardization, deduplication, company matching and enrichment using PySpark |
+| Gold | DuckDB | Queryable dimensional model and valid ARR facts using SQL |
+| AI and serving | DuckDB and CSV | Embeddings, related articles, search and required exports |
+| Metadata | DuckDB | Execution status, delivery registration, counts and errors |
 
-## 8. Data Lineage and Auditability
+PySpark performs the cleaning and joins; Parquet is the interchange format between Spark and DuckDB. DuckDB handles transactional warehouse writes, dimensional modeling and vector queries. This avoids running a separate database server for a small local exercise. A simple SQL-only pipeline would also be viable at this volume; Spark was selected to demonstrate distributed processing patterns that can evolve beyond local mode.
 
-## 9. Idempotency and Incremental Processing
+### Execution and code ownership
 
-## 10. Semantic Search Architecture
+| Component | Responsibility |
+| --- | --- |
+| [`main.py`](../src/arr_pipeline/main.py) | CLI, stage orchestration, shared Spark and database resources |
+| [`sources.yaml`](../configs/sources.yaml) | Source paths, reader options, feed types and business keys |
+| [`source_to_landing.py`](../src/arr_pipeline/ingestion/source_to_landing.py) | Register delivery and archive source file |
+| [`landing_to_bronze.py`](../src/arr_pipeline/ingestion/landing_to_bronze.py) | Read archived source, validate structure, attach lineage and persist Parquet |
+| [`audit.py`](../src/arr_pipeline/common/audit.py) | Run and batch state, reconciliation and metrics |
+| [`database.py`](../src/arr_pipeline/common/database.py) | Connections, DDL, transactions and Spark-to-DuckDB writes |
+| [`bronze_to_silver.py`](../src/arr_pipeline/processing/bronze_to_silver.py) | Read committed batches, deduplicate, enrich and persist Silver |
+| [`transformation_utils.py`](../src/arr_pipeline/processing/transformation_utils.py) | Business transformations and company resolution |
+| [`silver_to_gold.py`](../src/arr_pipeline/processing/silver_to_gold.py) | Materialize and validate analytical tables |
+| [`embeddings.py`](../src/arr_pipeline/ai/embeddings.py), [`search.py`](../src/arr_pipeline/ai/search.py) | Article vectors and semantic/hybrid retrieval |
+| [`exports.py`](../src/arr_pipeline/serving/exports.py) | Warehouse CSVs and filtered AI dataset |
 
-## 11. Error Handling and Recovery
+## 3. Ingestion, lineage and recovery
 
-## 12. Backfills and Schema Evolution
+### 3.1 Source contracts
 
-## 13. Production Deployment Considerations
+| Source | Format | Feed type | Business key |
+| --- | --- | --- | --- |
+| Company metadata (`SRC001`) | Keyed JSON object | Snapshot | `company_name` |
+| Tech news (`SRC002`) | CSV | Incremental deliveries | `article_id` |
 
-## 14. Design Decisions and Trade-offs
+The YAML configuration defines the expected source fields and locations. A new delivery is registered using a UUID batch identifier and a unique `(source_id, file_name)` combination. This assumes filenames are unique and immutable within each source; replacing content under an already committed filename is not supported. No content hash is used.
+
+The original file is archived before Bronze processing. Bronze records carry source ID, source filename, batch ID, ingestion run ID, ingestion timestamp and a source row ordinal. The ordinal is generated by Spark and is not guaranteed to be the physical line number in a CSV with multiline records. A batch is committed only after the persisted row count reconciles with the input count and rejected count.
+
+### 3.2 Metadata and state
+
+| Table | Purpose |
+| --- | --- |
+| `meta.pipeline_runs` | Run ID, command, status, timestamps and failure details |
+| `meta.batch_manifest` | Delivery identity, archived path, status and input/output counts |
+| `meta.stage_metrics` | Run/batch/stage-level quality and processing metrics |
+
+```mermaid
+flowchart LR
+    R[Registered delivery] --> L[Archive source]
+    L --> W[Write and validate Bronze]
+    W --> C[COMMITTED]
+    L --> F[FAILED]
+    W --> F
+    F --> R
+    C --> S[Skip on subsequent ingestion]
+```
+
+The retry reuses the registered batch identity and original registration date. A failed or interrupted uncommitted batch can be replayed. A committed delivery is skipped during subsequent ingestion runs. The ingestion code also recognizes quarantined batches, but a complete row-level quarantine and automated redrive workflow is not implemented.
+
+Bronze files and DuckDB metadata are not part of a single distributed transaction. A failure after writing files but before committing the manifest may leave uncommitted files. Silver reads only manifest-committed batches; the retry can rewrite the uncommitted batch path. This is a practical local recovery mechanism, not a claim of exactly-once delivery across independent storage systems.
+
+## 4. Silver processing and business quality
+
+Silver reconstructs its source inputs from committed Bronze paths. For company reference data it selects the latest registered committed snapshot. For news it reads the committed incremental batches together, applies transformations and retains the latest record per article ID. Batch registration time is the ordering criterion, with batch ID and source row ordinal as deterministic tie-breakers; it is not the article's publication time or a source CDC sequence.
+
+| Transformation | Rule |
+| --- | --- |
+| Revenue | Parse numeric values, currency symbols/codes, thousands/millions/billions and two-endpoint ranges; use the midpoint for ranges |
+| FX and precision | EUR × 1.1, GBP × 1.27, JPY ÷ 150, default USD; decimal arithmetic and integer rounding |
+| Invalid ARR | Flag unparseable, missing or non-positive values; retain the article |
+| Date | Try supported ISO, US, EU and named-month formats; derive year, quarter and month |
+| Ambiguous numeric dates | US-first for slash-separated dates, EU-first for non-ISO dash-separated dates; try the alternative if the preferred interpretation fails |
+| Category and industry | Map known variations into a common taxonomy, including `AI_ML`; retain raw values |
+| Company match | Normalize case and whitespace; use explicit aliases; left join to company metadata |
+| Age | Publication year minus founded year; invalid or negative results remain null |
+| Size | Small: below 10,000; Medium: 10,000–30,000 inclusive; Large: above 30,000; Unknown for missing/invalid counts |
+
+The small company dataset is broadcast during article enrichment. The left join preserves articles without matching reference data. Alias resolution is deliberately conservative; ambiguous and unsupported names are not forcibly merged. Metadata supplied with the exercise is used as-is, even where it differs from real-world company information.
+
+`silver.companies` is refreshed; `silver.articles` is merged by `article_id`. Both writes and their Silver metrics are committed together. The generic writer rejects null or duplicate incoming merge keys; this is not a comprehensive row-level rejection policy. Silver metrics count the records retained after deduplication rather than the original number of rows read. Silver is a replay-based implementation, not a checkpointed incremental transformation engine.
+
+## 5. Gold dimensional model
+
+### 5.1 Grain, identifiers and relationships
+
+```mermaid
+erDiagram
+    DIM_COMPANY o|--o{ DIM_ARTICLE : resolves
+    DIM_COMPANY o|--o{ FACT_ARR_OBSERVATION : identifies
+    DIM_ARTICLE ||--o| FACT_ARR_OBSERVATION : reports
+    DIM_ARTICLE ||--o| ARTICLE_EMBEDDINGS : encodes
+    DIM_COMPANY {
+        varchar company_id PK
+        varchar company_name
+        varchar industry
+        integer founded_year
+        integer employee_count
+    }
+    DIM_ARTICLE {
+        varchar article_id PK
+        varchar company_id FK
+        date published_date
+        varchar category
+        varchar revenue_raw
+        varchar arr_status
+    }
+    FACT_ARR_OBSERVATION {
+        varchar observation_id PK
+        varchar article_id FK
+        varchar company_id FK
+        date observation_date
+        bigint arr_usd
+    }
+    ARTICLE_EMBEDDINGS {
+        varchar article_id PK
+        array embedding
+        array top_similar_articles
+    }
+```
+
+The diagram shows the main logical relationships and selected columns; it is not the complete physical schema. Actual column definitions are in [`gold.sql`](../sql/ddl/gold.sql) and [`ai.sql`](../sql/ddl/ai.sql). Relationships marked FK are logical, not declared physical foreign-key constraints.
+
+| Table | Grain | Key and design |
+| --- | --- | --- |
+| `gold.dim_company` | One record per canonical reference company | Normalized canonical company name as `company_id`; current snapshot attributes |
+| `gold.dim_article` | One record per source article | Source `article_id`; descriptive attributes, publication fields, raw values and quality flags |
+| `gold.fact_arr_observation` | One valid reported ARR observation per article | `observation_id` equals `article_id`; unique article reference; date and positive USD measure |
+| `ai.article_embeddings` | One vector per article | `article_id`; fixed-size vector, related IDs, model name and generation timestamp |
+
+This is a compact dimensional model rather than a fully generalized enterprise star schema. Natural keys are adequate for this exercise, but a governed company identity or surrogate key would be preferable if company names change or multiple providers have overlapping identifiers. The company dimension uses Type 1/current-snapshot semantics. There is no separate date dimension; calendar fields are stored directly to simplify SQL and the exported CSVs.
+
+The article dimension intentionally includes raw category/date/revenue, quality flags and source lineage. Those attributes make the standalone exports useful for investigating invalid parses and tracing facts to sources. In a larger warehouse, a narrower analytical dimension plus a separate lineage/quality table or drill-through view would reduce duplication. Company age is article-date dependent; company size is derived from the current reference snapshot, not historical headcount.
+
+### 5.2 Invalid and unmatched data
+
+A fact requires a valid publication date and a positive, valid normalized ARR. Missing or invalid ARR remains visible in the article dimension but does not become a fact. A valid ARR observation with unmatched company metadata remains in the fact with a null company ID; the article retains the original company name. This preserves financial evidence without fabricating a canonical identity.
+
+The Silver `is_valid_arr_observation` flag is stricter because it also requires a resolved company. Gold deliberately applies the valid-ARR and valid-date criteria independently so unmatched valid observations are not discarded. Analysts should distinguish resolved-company reporting from unresolved observations.
+
+Gold refreshes all three tables in one transaction. Primary keys, fact checks, count reconciliation and fact-to-dimension integrity checks protect the modeled grain. The review SQL additionally checks non-null article-to-company references. A null company reference is expected for an unresolved company, not a broken foreign key.
+
+### 5.3 ARR semantics and example queries
+
+ARR is a point-in-time reported measure and is not additive across articles or time. Repeated articles may report the same value. The model does not infer a new financial event from each article or independently validate the report. Latest or quarterly views select an observation rather than sum reported values.
+
+**Latest observed ARR within each quarter for resolved companies:**
+
+```sql
+SELECT c.company_name, f.observation_year, f.observation_quarter,
+       f.observation_date, f.arr_usd, f.article_id
+FROM gold.fact_arr_observation f
+JOIN gold.dim_company c ON f.company_id = c.company_id
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY f.company_id, f.observation_year, f.observation_quarter
+    ORDER BY f.observation_date DESC, f.article_id DESC
+) = 1
+ORDER BY c.company_name, f.observation_year, f.observation_quarter;
+```
+
+The same-date article ID tie-breaker is deterministic, not evidence of time-of-day ordering. Quarters with no reports remain absent; this is not a verified quarter-end balance or a forward-filled series. The fact links to the original article title, URL, raw revenue and source batch for drill-through. More examples are in [`warehouse_review.sql`](../sql/queries/warehouse_review.sql).
+
+## 6. AI and serving architecture
+
+All articles, including those with invalid ARR, are encoded using their title and summary. `all-MiniLM-L6-v2` produces normalized 384-dimensional embeddings. NumPy calculates pairwise dot products (equivalent to cosine similarity for normalized vectors); the diagonal is excluded before selecting up to three other article IDs. DuckDB stores vectors as `FLOAT[384]` and related IDs as a string list.
+
+Natural-language search encodes the query using the same model and ranks stored vectors using DuckDB cosine similarity. Hybrid search adds optional publication-year, minimum-ARR and AI category/industry filters in SQL before selecting the highest-scoring results. The warehouse can also compare stored article vectors without loading the model. No generative model or external vector database is required.
+
+The required AI CSV selects articles with category **or** company industry `AI_ML`, a publication year in 2022–2024 inclusive, and valid ARR strictly above USD 50 million. The final export includes all requested attributes, JSON-serialized vectors and top similar article IDs. The three modeled warehouse tables are exported independently.
+
+Exact all-pairs similarity is simple and appropriate at 750 records, but it has quadratic memory and computation cost. For larger populations, use batched similarity or an approximate nearest-neighbor index, with model versioning and incremental re-embedding when article content changes. The current pipeline regenerates vectors on every full serving run; model revisions are not pinned to an immutable model artifact.
+
+## 7. Reliability and idempotency
+
+| Stage | Rerun behavior | Current boundary |
+| --- | --- | --- |
+| Ingestion | Skip committed source ID/filename; retry interrupted uncommitted batches | Manifest commit and file persistence are separate |
+| Silver | Replay committed inputs, refresh company snapshot, merge articles by key | Transaction covers both Silver tables and Silver metrics |
+| Gold | Delete and rebuild modeled tables | Single transaction, including validation |
+| Embeddings | Regenerate and refresh all article vectors | Single database transaction |
+| CSV exports | Regenerate output files | Files written separately, not an atomic publication set |
+
+A failed downstream stage does not require ingestion of already committed deliveries. The next full run reuses Bronze data and reconstructs the downstream layers. The article merge does not propagate source deletions or remove articles omitted from a later incremental delivery. The pipeline assumes one active writer, stable source IDs and no competing staging-file writers. DuckDB CLI and notebook sessions should be closed before a new write run.
+
+## 8. Verified outcomes and tests
+
+| Check on supplied data | Result |
+| --- | ---: |
+| Source company records | 21 |
+| Source articles / unique modeled articles | 750 / 750 |
+| Valid publication dates | 750 |
+| Gold valid ARR observations | 558 |
+| Invalid/missing ARR articles | 192 |
+| Company matches (direct + alias) | 674 + 48 |
+| Unmatched articles | 28 |
+| Qualifying AI articles | 121 |
+| Embedding matrix | 750 × 384 |
+| Automated tests | 26 unit + 12 integration passed |
+
+Tests use synthetic fixtures and isolated databases; the model is mocked for automated integration tests. Real model inference, the full pipeline, CSV generation and semantic/hybrid search were separately exercised on the supplied data. Test cases cover cleaning, company resolution, recovery, reconciliation, idempotency, table grain and lineage, CSV contents and search. Unit and integration suites passed separately; this does not establish 100% code coverage or a production performance SLA.
+
+## 9. Production evolution (proposed)
+
+```mermaid
+flowchart LR
+    S[Scheduled source delivery] --> O[Object storage: immutable landing]
+    O --> B[Bronze transactional lake tables]
+    B --> C[Silver incremental processing]
+    C --> G[Warehouse or lakehouse Gold]
+    G --> P[Versioned published outputs]
+    G --> E[Incremental embeddings and retrieval]
+    A[Airflow orchestration] -.-> O
+    A -.-> B
+    A -.-> C
+    A -.-> G
+    A -.-> E
+    M[Control state, metrics and alerts] -.-> A
+```
+
+The diagram is a recommended target, not a deployed part of this repository.
+
+| Production concern | Proposed improvement |
+| --- | --- |
+| Scheduling and failure isolation | Orchestrate per-source ingestion, Silver, Gold and serving tasks in Airflow; define dependencies, retries, timeouts and alerts. Keep reference-data dependencies explicit. |
+| Durable storage and concurrency | Move Landing to versioned object storage; use Delta or Iceberg for Bronze/Silver, a shared analytical store for Gold and durable transactional control state. Enforce writer ownership. |
+| Incremental processing | Maintain per-source/per-stage checkpoints and committed input versions. Process only affected keys or partitions, reconcile before advancing state, and define source deletion/correction semantics. |
+| Backfills | Select source batches or business-date ranges explicitly, replay from immutable Landing/Bronze into isolated targets, compare results, and publish validated changes. Prevent backfills from competing with live ingestion. |
+| Schema changes | Version source contracts, validate types and required fields, quarantine breaking deliveries, review additive changes and use explicit migration scripts and compatibility tests. Preserve raw files for replay. |
+| Company identity and temporal history | Maintain stable IDs and governed aliases; use SCD Type 2 where effective dates are available. Support point-in-time metadata joins rather than assuming current headcount applies historically. |
+| Financial data quality | Monitor parse failures, match rates, duplicate keys and unusual ARR changes. Reconcile source counts and investigate outliers rather than silently discard or overwrite reports. |
+| Observability and governance | Track freshness, throughput, quality ratios, run duration and failures; retain lineage, apply access controls and retention policies, and keep secrets outside code. |
+| Serving and embeddings | Publish versioned exports with a completion manifest; re-embed only changed articles, track model revision, and evaluate retrieval quality and resource usage. Add approximate vector search only when scale warrants it. |
+
+### Backfill example
+
+If a revenue parser defect affects historical articles, preserve the original archived files and identify the impacted Bronze batches. Correct the transformation and run the replacement logic in an isolated environment first. Compare counts, ARR changes and affected AI eligibility against the previous version, then publish a consistent downstream snapshot. The current local implementation can replay all committed Bronze batches after a parser change; targeted range backfills and separate publication versions are proposed extensions, not existing CLI features.
+
+## 10. Summary of trade-offs
+
+The project prioritizes traceability, clear grain, reproducibility and a working local execution path over production infrastructure complexity. It demonstrates configuration-driven ingestion, recovery, SQL/Spark interoperability, dimensional modeling and queryable embeddings. Its main limits are the immutable-filename delivery assumption, replay-based Silver, current company metadata, single-writer execution, limited schema migration and non-atomic file publication. These are explicit boundaries to address when scaling the system, not hidden guarantees.

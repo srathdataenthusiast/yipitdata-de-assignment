@@ -1,0 +1,22 @@
+company_id,company_name,industry,industry_raw,founded_year,headquarters,employee_count,is_public,stock_ticker,company_metadata_status,source_id,source_file,batch_id,source_row_number,ingested_at
+airbnb,Airbnb,DATA_ANALYTICS,Data Analytics,1999,"London, UK",19967,false,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,12,2026-12-13 15:50:27.057364
+amazon web services,Amazon Web Services,SOFTWARE,SaaS,2015,"Berlin, Germany",27826,false,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,6,2026-12-13 15:50:27.057364
+anthropic,Anthropic,FINTECH,FinTech,2006,"San Francisco, CA",43747,false,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,2,2026-12-13 15:50:27.057364
+cloudflare,Cloudflare,CYBERSECURITY,Cybersecurity,1998,"Austin, TX",4422,false,CLOU,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,16,2026-12-13 15:50:27.057364
+confluent,Confluent,CLOUD_COMPUTING,Cloud Computing,1995,"London, UK",3884,false,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,19,2026-12-13 15:50:27.057364
+databricks,Databricks,DATA_ANALYTICS,Data Analytics,2003,"Berlin, Germany",17962,true,DATA,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,9,2026-12-13 15:50:27.057364
+datarobot,DataRobot,CLOUD_COMPUTING,Cloud Computing,2012,"New York, NY",23471,true,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,20,2026-12-13 15:50:27.057364
+elastic,Elastic,CYBERSECURITY,Cybersecurity,2016,"San Francisco, CA",24508,true,ELAS,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,18,2026-12-13 15:50:27.057364
+google deepmind,Google DeepMind,DATA_ANALYTICS,Data Analytics,2017,"Austin, TX",24274,false,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,3,2026-12-13 15:50:27.057364
+meta ai,Meta AI,DATA_ANALYTICS,Data Analytics,2001,"Seattle, WA",20240,true,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,4,2026-12-13 15:50:27.057364
+microsoft,Microsoft,DATA_ANALYTICS,Data Analytics,2018,"Austin, TX",48646,false,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,5,2026-12-13 15:50:27.057364
+mongodb,MongoDB,SOFTWARE,SaaS,2008,"Austin, TX",16952,false,MONG,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,17,2026-12-13 15:50:27.057364
+nvidia,NVIDIA,AI_ML,AI/ML,2017,"London, UK",22031,false,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,8,2026-12-13 15:50:27.057364
+openai,OpenAI,DATA_ANALYTICS,Data Analytics,2006,"Austin, TX",12793,false,OPEN,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,1,2026-12-13 15:50:27.057364
+palantir,Palantir,CLOUD_COMPUTING,Cloud Computing,2005,"Berlin, Germany",42306,true,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,15,2026-12-13 15:50:27.057364
+scale ai,Scale AI,AI_ML,AI/ML,2003,"Berlin, Germany",23379,false,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,21,2026-12-13 15:50:27.057364
+snowflake,Snowflake,CLOUD_COMPUTING,Cloud Computing,2012,"London, UK",49545,true,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,10,2026-12-13 15:50:27.057364
+spacex,SpaceX,AI_ML,AI/ML,2016,"Berlin, Germany",31018,false,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,14,2026-12-13 15:50:27.057364
+stripe,Stripe,DATA_ANALYTICS,Data Analytics,2002,"Seattle, WA",36348,true,STRI,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,11,2026-12-13 15:50:27.057364
+tesla,Tesla,CLOUD_COMPUTING,Cloud Computing,2008,"London, UK",5691,true,,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,7,2026-12-13 15:50:27.057364
+uber,Uber,FINTECH,FinTech,2015,"San Francisco, CA",10144,false,UBER,VALID,SRC001,company_metadata.json,1e17416d120747f1931b5877d4bc203a,13,2026-12-13 15:50:27.057364

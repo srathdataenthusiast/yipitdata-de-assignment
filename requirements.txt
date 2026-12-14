@@ -5,7 +5,8 @@ numpy
 pyarrow
 
 # Analytical warehouse
-duckdb
+duckdb==2.0.1
+duckdb-cli==2.0.1
 
 # Configuration
 PyYAML
