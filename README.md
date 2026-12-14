@@ -181,11 +181,67 @@ The full design, recovery strategy and production considerations are described i
 
 ## 9. Pipeline Execution
 
-From the repository root with `.venv` activated and the input files available:
+From the repository root, ensure the virtual environment is
+activated and the input files are available.
+
+Before executing any pipeline command, close existing DuckDB
+CLI sessions and notebook database connections.
+
+### Run the complete pipeline
 
 ```bash
 arr-pipeline run
 ```
+
+This executes all stages and regenerates the required CSV outputs.
+
+### Run up to a specific stage
+
+Choose any of the following commands depending on the
+stage you want to review.
+
+**Stage 01 — Ingestion**
+
+```bash
+arr-pipeline run --stop-after ingest
+```
+
+**Stage 02 — Silver**
+
+```bash
+arr-pipeline run --stop-after silver
+```
+
+**Stage 03 — Gold**
+
+```bash
+arr-pipeline run --stop-after gold
+```
+
+**Stage 04 — Serving and AI**
+
+```bash
+arr-pipeline run --stop-after serving
+```
+
+### Ingest an individual source file
+
+```bash
+arr-pipeline ingest --source tech_news --file data/inbox/tech_news/tech_news.csv
+```
+
+### Check pipeline execution status
+
+```bash
+arr-pipeline status
+```
+
+Previously committed input deliveries are skipped. Silver replays
+committed Bronze batches, while Gold and embedding tables are
+refreshed.
+
+The `--stop-after` option determines where execution ends,
+not where it starts.
 
 This runs ingestion, Silver processing, Gold modeling, embedding generation and CSV exports. The first embedding run downloads the pretrained model if it is not cached.
 
@@ -232,25 +288,35 @@ The queryable warehouse is generated at `warehouse/arr_warehouse.duckdb`. The da
 
 ### Open the warehouse
 
-Run the [warehouse launcher](scripts/open_warehouse.sh) from the repository root:
+### Run the warehouse review queries
+
+After completing the full pipeline, execute the following command
+from the repository root:
+
+```bash
+.venv/bin/duckdb -readonly warehouse/arr_warehouse.duckdb < sql/queries/warehouse_review.sql
+```
+
+This executes all review queries and automatically closes
+the database connection.
+
+### Interactive warehouse exploration (optional)
+
+To explore the warehouse manually, use the
+[warehouse launcher](scripts/open_warehouse.sh):
 
 ```bash
 bash scripts/open_warehouse.sh
 ```
 
-Alternatively, open DuckDB directly:
-
-```bash
-.venv/bin/duckdb -readonly warehouse/arr_warehouse.duckdb
-```
-
-Inside DuckDB, run the [warehouse review queries](sql/queries/warehouse_review.sql):
+Inside DuckDB, execute the
+[warehouse review queries](sql/queries/warehouse_review.sql):
 
 ```sql
 .read sql/queries/warehouse_review.sql
 ```
 
-The script includes table counts, sample records, integrity checks, company ARR history, latest and quarterly observations, AI filtering and vector similarity.
+Exit using `.quit` before executing another pipeline command.
 
 ### Company ARR history with article lineage
 
@@ -279,7 +345,17 @@ ORDER BY c.company_name;
 
 For a quarterly view, also partition by `observation_year` and `observation_quarter`. The article ID provides a deterministic tie-breaker when several articles have the same publication date; it does not establish which report was published later that day.
 
-Exit DuckDB using `.quit`. Close the CLI and any notebook database connections before running the pipeline again to avoid a database lock conflict.
+### Close the warehouse
+
+Before running the pipeline again, exit DuckDB:
+
+```sql
+.quit
+```
+
+Also close any active database connections in Jupyter notebooks.
+DuckDB does not allow a separate process to write to the database
+while another process holds a conflicting file lock.
 
 ## 12. Semantic Search
 
@@ -322,6 +398,23 @@ WHERE b.article_id = 'ART0029'
 ORDER BY similarity_score DESC, a.article_id
 LIMIT 3;
 ```
+
+### Generate a warehouse review report
+
+For a quick review without opening an interactive DuckDB session,
+see the [sample warehouse report](docs/sample_outputs/warehouse_review.txt).
+
+To regenerate the report after executing the full pipeline:
+
+```bash
+./scripts/generate_review_report.sh
+```
+
+The report contains warehouse counts, dimensional integrity checks,
+data quality results, ARR history, quarterly observations, embedding
+validation and vector similarity examples.
+
+The database connection is closed automatically after execution.
 
 ## 13. Testing and Data Quality
 

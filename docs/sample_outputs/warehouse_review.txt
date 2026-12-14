@@ -1,0 +1,251 @@
+YIPITDATA - WAREHOUSE REVIEW REPORT
+Generated at: Mon Dec 14 12:19:05 UTC 2026
+DuckDB version: v2.0.1 (Cyanoptera) 8d78114e90
+========================================
+┌─────────────────────────────────┐
+│         review_section          │
+│             varchar             │
+├─────────────────────────────────┤
+│ 01 - Warehouse counts and grain │
+└─────────────────────────────────┘
+┌──────────────────────┬────────────┬─────────────┐
+│      table_name      │ total_rows │ unique_keys │
+│       varchar        │   int64    │    int64    │
+├──────────────────────┼────────────┼─────────────┤
+│ dim_company          │         21 │          21 │
+│ dim_article          │        750 │         750 │
+│ fact_arr_observation │        558 │         558 │
+└──────────────────────┴────────────┴─────────────┘
+┌────────────────────────────────────────┐
+│             review_section             │
+│                varchar                 │
+├────────────────────────────────────────┤
+│ 02 - Sample dimension and fact records │
+└────────────────────────────────────────┘
+┌─────────────────────┬─────────────────────┬─────────────────┬──────────────┬────────────────┐
+│     company_id      │    company_name     │    industry     │ founded_year │ employee_count │
+│       varchar       │       varchar       │     varchar     │    int32     │     int32      │
+├─────────────────────┼─────────────────────┼─────────────────┼──────────────┼────────────────┤
+│ airbnb              │ Airbnb              │ DATA_ANALYTICS  │         1999 │          19967 │
+│ amazon web services │ Amazon Web Services │ SOFTWARE        │         2015 │          27826 │
+│ anthropic           │ Anthropic           │ FINTECH         │         2006 │          43747 │
+│ cloudflare          │ Cloudflare          │ CYBERSECURITY   │         1998 │           4422 │
+│ confluent           │ Confluent           │ CLOUD_COMPUTING │         1995 │           3884 │
+└─────────────────────┴─────────────────────┴─────────────────┴──────────────┴────────────────┘
+┌────────────┬─────────────────────┬─────────────────────┬────────────────┬────────────────┬───────────────┬────────────────────┬──────────────────────┐
+│ article_id │     company_id      │  company_name_raw   │ published_date │    category    │  revenue_raw  │     arr_status     │ company_match_status │
+│  varchar   │       varchar       │       varchar       │      date      │    varchar     │    varchar    │      varchar       │       varchar        │
+├────────────┼─────────────────────┼─────────────────────┼────────────────┼────────────────┼───────────────┼────────────────────┼──────────────────────┤
+│ ART0001    │ scale ai            │ Scale AI            │ 2020-02-21     │ FINTECH        │ NULL          │ INVALID_OR_MISSING │ MATCHED              │
+│ ART0002    │ datarobot           │ DataRobot           │ 2023-02-23     │ SOFTWARE       │ £244,094,488  │ VALID              │ MATCHED              │
+│ ART0003    │ meta ai             │ Meta AI             │ 2022-02-17     │ DATA_ANALYTICS │ NULL          │ INVALID_OR_MISSING │ MATCHED              │
+│ ART0004    │ confluent           │ Confluent           │ 2023-12-13     │ AI_ML          │ $980.0M       │ VALID              │ MATCHED              │
+│ ART0005    │ amazon web services │ Amazon Web Services │ 2021-12-28     │ FINTECH        │ Not disclosed │ INVALID_OR_MISSING │ MATCHED              │
+└────────────┴─────────────────────┴─────────────────────┴────────────────┴────────────────┴───────────────┴────────────────────┴──────────────────────┘
+┌────────────────┬────────────┬────────────┬──────────────────┬─────────────┐
+│ observation_id │ article_id │ company_id │ observation_date │   arr_usd   │
+│    varchar     │  varchar   │  varchar   │       date       │    int64    │
+├────────────────┼────────────┼────────────┼──────────────────┼─────────────┤
+│ ART0002        │ ART0002    │ datarobot  │ 2023-02-23       │   310000000 │
+│ ART0004        │ ART0004    │ confluent  │ 2023-12-13       │   980000000 │
+│ ART0006        │ ART0006    │ nvidia     │ 2021-10-26       │ 16800000000 │
+│ ART0007        │ ART0007    │ tesla      │ 2022-10-19       │ 75000000000 │
+│ ART0009        │ ART0009    │ mongodb    │ 2023-02-07       │  1480000000 │
+└────────────────┴────────────┴────────────┴──────────────────┴─────────────┘
+┌────────────────────────────────────────────────────────────────────────┐
+│                             review_section                             │
+│                                varchar                                 │
+├────────────────────────────────────────────────────────────────────────┤
+│ 03 - Referential integrity and ARR quality (all counts should be zero) │
+└────────────────────────────────────────────────────────────────────────┘
+┌─────────────────┐
+│ orphan_articles │
+│      int64      │
+├─────────────────┤
+│               0 │
+└─────────────────┘
+┌───────────────────────────┐
+│ orphan_company_references │
+│           int64           │
+├───────────────────────────┤
+│                         0 │
+└───────────────────────────┘
+┌────────────────────────────────┐
+│ orphan_fact_company_references │
+│             int64              │
+├────────────────────────────────┤
+│                              0 │
+└────────────────────────────────┘
+┌──────────────────────┐
+│ invalid_fact_records │
+│        int64         │
+├──────────────────────┤
+│                    0 │
+└──────────────────────┘
+┌──────────────────────────────────────────────────────┐
+│                    review_section                    │
+│                       varchar                        │
+├──────────────────────────────────────────────────────┤
+│ 04 - Data quality and unmatched company observations │
+└──────────────────────────────────────────────────────┘
+┌────────────────────┬─────────┐
+│     arr_status     │ records │
+│      varchar       │  int64  │
+├────────────────────┼─────────┤
+│ INVALID_OR_MISSING │     192 │
+│ VALID              │     558 │
+└────────────────────┴─────────┘
+┌──────────────────────┬─────────┐
+│ company_match_status │ records │
+│       varchar        │  int64  │
+├──────────────────────┼─────────┤
+│ ALIAS_MATCH          │      48 │
+│ MATCHED              │     674 │
+│ UNMATCHED            │      28 │
+└──────────────────────┴─────────┘
+┌─────────────────────────────┬────────────────────────┐
+│      company_name_raw       │ valid_arr_observations │
+│           varchar           │         int64          │
+├─────────────────────────────┼────────────────────────┤
+│ Cohere                      │                      6 │
+│ Mistral AI                  │                      5 │
+│ xAI                         │                      4 │
+│ Perplexity AI               │                      3 │
+│ The Boring Company / SpaceX │                      3 │
+│ Hugging Face                │                      2 │
+└─────────────────────────────┴────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│                        review_section                        │
+│                           varchar                            │
+├──────────────────────────────────────────────────────────────┤
+│ 05 - ARR history and source article lineage (OpenAI example) │
+└──────────────────────────────────────────────────────────────┘
+┌──────────────┬──────────────────┬────────────┬────────────┬─────────────────────────────────────────────────────────┬───────────────────────────────────────────┬──────────────────┬───────────────┬──────────────────────────────────┬───────────────────┐
+│ company_name │ observation_date │  arr_usd   │ article_id │                          title                          │                    url                    │   revenue_raw    │  source_file  │             batch_id             │ source_row_number │
+│   varchar    │       date       │   int64    │  varchar   │                         varchar                         │                  varchar                  │     varchar      │    varchar    │             varchar              │       int64       │
+├──────────────┼──────────────────┼────────────┼────────────┼─────────────────────────────────────────────────────────┼───────────────────────────────────────────┼──────────────────┼───────────────┼──────────────────────────────────┼───────────────────┤
+│ OpenAI       │ 2024-10-28       │ 4050000000 │ ART0710    │ Open AI Announces Breakthrough in Large Language Models │ https://technews.example.com/articles/710 │ $4.050B          │ tech_news.csv │ e223bf5a22ed432681788f7d409f9f23 │               710 │
+│ OpenAI       │ 2024-10-02       │ 4050000000 │ ART0711    │ OpenAI Inc. Reports Record Revenue Growth               │ https://technews.example.com/articles/711 │ $4050.0M         │ tech_news.csv │ e223bf5a22ed432681788f7d409f9f23 │               711 │
+│ OpenAI       │ 2024-09-17       │ 3420000000 │ ART0744    │ OpenAI Expands into European Market                     │ https://technews.example.com/articles/744 │ 3420.0M USD      │ tech_news.csv │ e223bf5a22ed432681788f7d409f9f23 │               744 │
+│ OpenAI       │ 2024-09-15       │ 3420000000 │ ART0553    │ OpenAI Announces Breakthrough in Large Language Models  │ https://technews.example.com/articles/553 │ $3.420 billion   │ tech_news.csv │ e223bf5a22ed432681788f7d409f9f23 │               553 │
+│ OpenAI       │ 2024-07-15       │ 3420000000 │ ART0714    │ OpenAI Acquires Competitor for Undisclosed Sum          │ https://technews.example.com/articles/714 │ 3420.0M USD      │ tech_news.csv │ e223bf5a22ed432681788f7d409f9f23 │               714 │
+│ OpenAI       │ 2024-04-24       │ 2790000000 │ ART0612    │ OpenAI Expands into European Market                     │ https://technews.example.com/articles/612 │ $2,790,000,000   │ tech_news.csv │ e223bf5a22ed432681788f7d409f9f23 │               612 │
+│ OpenAI       │ 2024-04-04       │ 2790000000 │ ART0683    │ OpenAI CEO Discusses Future of AI                       │ https://technews.example.com/articles/683 │ $2.790 billion   │ tech_news.csv │ e223bf5a22ed432681788f7d409f9f23 │               683 │
+│ OpenAI       │ 2024-03-12       │ 2250000000 │ ART0582    │ OpenAI Faces Regulatory Scrutiny                        │ https://technews.example.com/articles/582 │ $2,250,000,000   │ tech_news.csv │ e223bf5a22ed432681788f7d409f9f23 │               582 │
+│ OpenAI       │ 2024-01-09       │ 2250000000 │ ART0647    │ OpenAI Launches New AI-Powered Product                  │ https://technews.example.com/articles/647 │ ¥337,500,000,000 │ tech_news.csv │ e223bf5a22ed432681788f7d409f9f23 │               647 │
+│ OpenAI       │ 2023-10-21       │ 1800000000 │ ART0549    │ Open AI Announces Breakthrough in Large Language Models │ https://technews.example.com/articles/549 │ $1800.0 million  │ tech_news.csv │ e223bf5a22ed432681788f7d409f9f23 │               549 │
+└──────────────┴──────────────────┴────────────┴────────────┴─────────────────────────────────────────────────────────┴───────────────────────────────────────────┴──────────────────┴───────────────┴──────────────────────────────────┴───────────────────┘
+  10 rows                                                                                                                                                                                                                                        10 columns
+┌───────────────────────────────────────────────┐
+│                review_section                 │
+│                    varchar                    │
+├───────────────────────────────────────────────┤
+│ 06 - Latest reported ARR per resolved company │
+└───────────────────────────────────────────────┘
+┌─────────────────────┬──────────────────┬──────────────┬────────────┐
+│    company_name     │ observation_date │   arr_usd    │ article_id │
+│       varchar       │       date       │    int64     │  varchar   │
+├─────────────────────┼──────────────────┼──────────────┼────────────┤
+│ Airbnb              │ 2024-11-20       │   8190000000 │ ART0565    │
+│ Amazon Web Services │ 2024-12-20       │ 102600000000 │ ART0623    │
+│ Anthropic           │ 2024-11-17       │   1034000000 │ ART0570    │
+│ Cloudflare          │ 2024-12-23       │   1647000000 │ ART0679    │
+│ Confluent           │ 2024-10-27       │   1156000000 │ ART0555    │
+│ DataRobot           │ 2024-12-12       │    407000000 │ ART0655    │
+│ Databricks          │ 2024-12-26       │   3480000000 │ ART0716    │
+│ Elastic             │ 2024-08-26       │   1400000000 │ ART0698    │
+│ Google DeepMind     │ 2024-12-21       │   1215000000 │ ART0736    │
+│ Meta AI             │ 2024-12-19       │   1950000000 │ ART0689    │
+│ Microsoft           │ 2024-12-02       │  83850000000 │ ART0606    │
+│ MongoDB             │ 2024-11-13       │   2057000000 │ ART0748    │
+│ NVIDIA              │ 2024-10-14       │  62100000000 │ ART0684    │
+│ OpenAI              │ 2024-10-28       │   4050000000 │ ART0710    │
+│ Palantir            │ 2024-12-12       │   2691000000 │ ART0635    │
+│ Scale AI            │ 2024-10-10       │   1307000000 │ ART0642    │
+│ Snowflake           │ 2024-11-16       │   3612000000 │ ART0633    │
+│ SpaceX              │ 2024-10-22       │   9945000000 │ ART0743    │
+│ Stripe              │ 2024-12-02       │   3909999999 │ ART0746    │
+│ Tesla               │ 2024-07-14       │  98880000000 │ ART0547    │
+│ Uber                │ 2024-12-02       │  37400000000 │ ART0540    │
+└─────────────────────┴──────────────────┴──────────────┴────────────┘
+  21 rows                                                  4 columns
+┌───────────────────────────────────────────────────────────────┐
+│                        review_section                         │
+│                            varchar                            │
+├───────────────────────────────────────────────────────────────┤
+│ 07 - Latest observed ARR within each quarter (OpenAI example) │
+└───────────────────────────────────────────────────────────────┘
+┌──────────────┬──────────────────┬─────────────────────┬──────────────────┬────────────┬────────────┐
+│ company_name │ observation_year │ observation_quarter │ observation_date │  arr_usd   │ article_id │
+│   varchar    │      int32       │        int32        │       date       │   int64    │  varchar   │
+├──────────────┼──────────────────┼─────────────────────┼──────────────────┼────────────┼────────────┤
+│ OpenAI       │             2020 │                   2 │ 2020-06-08       │   75000000 │ ART0102    │
+│ OpenAI       │             2020 │                   4 │ 2020-11-19       │   95000000 │ ART0155    │
+│ OpenAI       │             2021 │                   1 │ 2021-03-30       │  130000000 │ ART0390    │
+│ OpenAI       │             2021 │                   2 │ 2021-05-21       │  180000000 │ ART0403    │
+│ OpenAI       │             2021 │                   3 │ 2021-07-13       │  240000000 │ ART0188    │
+│ OpenAI       │             2021 │                   4 │ 2021-10-25       │  320000000 │ ART0011    │
+│ OpenAI       │             2023 │                   1 │ 2023-02-07       │ 1450000000 │ ART0639    │
+│ OpenAI       │             2023 │                   2 │ 2023-06-10       │ 1600000000 │ ART0634    │
+│ OpenAI       │             2023 │                   3 │ 2023-08-22       │ 1720000000 │ ART0402    │
+│ OpenAI       │             2023 │                   4 │ 2023-10-21       │ 1800000000 │ ART0549    │
+│ OpenAI       │             2024 │                   1 │ 2024-03-12       │ 2250000000 │ ART0582    │
+│ OpenAI       │             2024 │                   2 │ 2024-04-24       │ 2790000000 │ ART0612    │
+│ OpenAI       │             2024 │                   3 │ 2024-09-17       │ 3420000000 │ ART0744    │
+│ OpenAI       │             2024 │                   4 │ 2024-10-28       │ 4050000000 │ ART0710    │
+└──────────────┴──────────────────┴─────────────────────┴──────────────────┴────────────┴────────────┘
+  14 rows                                                                                  6 columns
+┌─────────────────────────────────────┐
+│           review_section            │
+│               varchar               │
+├─────────────────────────────────────┤
+│ 08 - Required AI article population │
+└─────────────────────────────────────┘
+┌─────────────────────┐
+│ qualifying_articles │
+│        int64        │
+├─────────────────────┤
+│                 121 │
+└─────────────────────┘
+┌───────────────────────────────────────────────────────┐
+│                    review_section                     │
+│                        varchar                        │
+├───────────────────────────────────────────────────────┤
+│ 09 - Embedding coverage and related article integrity │
+└───────────────────────────────────────────────────────┘
+┌──────────────────┬─────────────────┬────────────────┬────────────────┬───────────────────────┐
+│ total_embeddings │ unique_articles │ min_dimensions │ max_dimensions │ invalid_related_lists │
+│      int64       │      int64      │     int64      │     int64      │         int64         │
+├──────────────────┼─────────────────┼────────────────┼────────────────┼───────────────────────┤
+│              750 │             750 │            384 │            384 │                     0 │
+└──────────────────┴─────────────────┴────────────────┴────────────────┴───────────────────────┘
+┌──────────────────────────────────────────────┐
+│                review_section                │
+│                   varchar                    │
+├──────────────────────────────────────────────┤
+│ 10 - SQL vector similarity (ART0029 example) │
+└──────────────────────────────────────────────┘
+┌────────────┬────────────────────────────────────────────────────────┬──────────────────┐
+│ article_id │                         title                          │ similarity_score │
+│  varchar   │                        varchar                         │      float       │
+├────────────┼────────────────────────────────────────────────────────┼──────────────────┤
+│ ART0154    │ NVIDIA Announces Breakthrough in Large Language Models │        0.8436319 │
+│ ART0554    │ NVIDIA Announces Breakthrough in Large Language Models │        0.8436319 │
+│ ART0613    │ NVIDIA Achieves Profitability Milestone                │        0.6893204 │
+└────────────┴────────────────────────────────────────────────────────┴──────────────────┘
+┌───────────────────────────┐
+│      review_section       │
+│          varchar          │
+├───────────────────────────┤
+│ 11 - Latest pipeline runs │
+└───────────────────────────┘
+┌──────────────────────────────────┬─────────┬───────────┬────────────────────────────┬────────────────────────────┐
+│              run_id              │ command │  status   │         started_at         │        finished_at         │
+│             varchar              │ varchar │  varchar  │         timestamp          │         timestamp          │
+├──────────────────────────────────┼─────────┼───────────┼────────────────────────────┼────────────────────────────┤
+│ 702e8d954ff74b91aaaeec95f6daaca2 │ run     │ SUCCEEDED │ 2026-12-14 10:47:42.591972 │ 2026-12-14 10:48:24.412545 │
+│ dd519e7695c14a5ca615b278a85069de │ run     │ SUCCEEDED │ 2026-12-14 10:21:54.709949 │ 2026-12-14 10:22:03.616221 │
+│ 764e0d2cc1a44754972a8834097aa100 │ run     │ SUCCEEDED │ 2026-12-14 10:00:55.965691 │ 2026-12-14 10:01:04.779535 │
+│ 4a495f51b0ff4b279eac267d29b92073 │ run     │ FAILED    │ 2026-12-14 09:59:39.645249 │ 2026-12-14 09:59:43.878335 │
+│ 5356164f957a4dd7ae62414f5f1759fd │ run     │ SUCCEEDED │ 2026-12-13 15:51:20.968275 │ 2026-12-13 15:51:20.985741 │
+└──────────────────────────────────┴─────────┴───────────┴────────────────────────────┴────────────────────────────┘
