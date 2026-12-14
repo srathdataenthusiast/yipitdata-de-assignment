@@ -10,6 +10,9 @@ from contextlib import contextmanager
 import logging
 
 import duckdb
+from pathlib import Path
+from pyspark.sql import DataFrame
+from arr_pipeline.common.utils import write_parquet
 
 from arr_pipeline.settings import Settings
 
@@ -114,3 +117,139 @@ def transaction(con: duckdb.DuckDBPyConnection):
 
         # Propagate the failure so the pipeline can handle and audit it.
         raise
+
+# ---------------------------------------------------------------------------
+# BLOCK 03: Write to DuckDb from Spark
+# ---------------------------------------------------------------------------
+
+def write_to_duckdb(
+        con,
+        df: DataFrame,
+        target_table: str,
+        staging_path: Path,
+        write_mode: str,
+        business_key: list[str] | None = None
+) -> int:
+    """Write Spark records into DuckDB using Parquet as an interchange format."""
+
+    # BLOCK 01: Validate write parameters.
+    if write_mode not in ("overwrite", "append", "merge"):
+        raise ValueError(f"Unsupported write mode: {write_mode}")
+
+    if write_mode == "merge" and not business_key:
+        raise ValueError("Business key is required for MERGE")
+
+    schema_name, table_name = target_table.split(".")
+
+    # Validate identifiers before constructing dynamic SQL.
+    identifiers = [schema_name, table_name] + df.columns
+
+    if not all(name.isidentifier() for name in identifiers):
+        raise ValueError("Invalid SQL identifier")
+
+    target_table = f'"{schema_name}"."{table_name}"'
+
+    # BLOCK 02: Write the Spark DataFrame into staging Parquet.
+    rows_written = write_parquet(df, staging_path)
+
+    parquet_path = str(staging_path / "*.parquet")
+
+    # BLOCK 03: Initialize the target schema and table if required.
+    con.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema_name}"')
+
+    con.execute(
+        f"""
+        CREATE TABLE IF NOT EXISTS {target_table} AS
+        SELECT *
+        FROM read_parquet(?)
+        WHERE FALSE
+        """,
+        [parquet_path]
+    )
+
+    # BLOCK 04: Overwrite existing records.
+    if write_mode == "overwrite":
+
+        con.execute(f"DELETE FROM {target_table}")
+
+        con.execute(
+            f"""
+            INSERT INTO {target_table} BY NAME
+            SELECT * FROM read_parquet(?)
+            """,
+            [parquet_path]
+        )
+
+    # BLOCK 05: Append new records.
+    elif write_mode == "append":
+
+        con.execute(
+            f"""
+            INSERT INTO {target_table} BY NAME
+            SELECT * FROM read_parquet(?)
+            """,
+            [parquet_path]
+        )
+
+    # BLOCK 06: Insert or update records using business keys.
+    elif write_mode == "merge":
+
+        if not set(business_key).issubset(df.columns):
+            raise ValueError("Business key columns are missing")
+
+        # Ensure incoming records have valid, unique business keys.
+        keys = ", ".join(f'"{key}"' for key in business_key)
+
+        null_check = " OR ".join(
+            f'"{key}" IS NULL' for key in business_key
+        )
+
+        invalid_keys = con.execute(
+            f"""
+            SELECT {keys}
+            FROM read_parquet(?)
+            GROUP BY {keys}
+            HAVING COUNT(*) > 1 OR {null_check}
+            LIMIT 1
+            """,
+            [parquet_path]
+        ).fetchone()
+
+        if invalid_keys:
+            raise ValueError("Duplicate or null business keys found")
+
+        # Construct the MERGE join condition.
+        merge_condition = " AND ".join(
+            f'target."{key}" = source."{key}"'
+            for key in business_key
+        )
+
+        # Construct the column update expressions.
+        update_columns = ", ".join(
+            f'"{column}" = source."{column}"'
+            for column in df.columns
+        )
+
+        con.execute(
+            f"""
+            MERGE INTO {target_table} AS target
+            USING (
+                SELECT * FROM read_parquet(?)
+            ) AS source
+            ON {merge_condition}
+            WHEN MATCHED THEN
+                UPDATE SET {update_columns}
+            WHEN NOT MATCHED THEN
+                INSERT BY NAME
+            """,
+            [parquet_path]
+        )
+
+    logger.info(
+        "DuckDB write completed: %s | Mode: %s | Staged rows: %s",
+        target_table,
+        write_mode,
+        rows_written
+    )
+
+    return rows_written

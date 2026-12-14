@@ -351,3 +351,55 @@ def get_batch_date(con, batch_id: str):
         raise ValueError(f"Batch not found: {batch_id}")
 
     return result[0]
+
+# ---------------------------------------------------------------------------
+# BLOCK 09: Retrieve batch paths for a registered source
+# ---------------------------------------------------------------------------
+def get_batch_paths(
+    con,
+    settings,
+    source: dict,
+    layer: str,
+    status: str
+) -> list[str]:
+    """Retrieve file or directory paths for a source and processing status."""
+
+    # BLOCK 01: Validate the requested data layer.
+    if layer not in ("landing", "bronze"):
+        raise ValueError(f"Unsupported layer: {layer}")
+
+    # BLOCK 02: Retrieve batch information from the manifest.
+    batches = con.execute(
+        """
+        SELECT batch_id,
+               CAST(registered_at AS DATE),
+               landing_path
+        FROM meta.batch_manifest
+        WHERE source_id = ?
+          AND status = ?
+        ORDER BY registered_at, batch_id
+        """,
+        [source["source_id"], status]
+    ).fetchall()
+
+    paths = []
+
+    # BLOCK 03: Retrieve archived source file paths for Landing.
+    if layer == "landing":
+
+        for batch_id, ingest_date, landing_path in batches:
+
+            if landing_path:
+                paths.append(landing_path)
+
+    # BLOCK 04: Construct partition directory paths for Bronze.
+    elif layer == "bronze":
+
+        bronze_root = settings.root / source["target"]["path"]
+
+        for batch_id, ingest_date, landing_path in batches:
+
+            path = f"{bronze_root}/ingest_date={ingest_date}/batch_id={batch_id}"
+            paths.append(path)
+
+    return paths

@@ -25,6 +25,12 @@ from arr_pipeline.ingestion import (
     source_to_landing,
     landing_to_bronze
 )
+from arr_pipeline.processing.bronze_to_silver import (
+    run_bronze_to_silver
+)
+from arr_pipeline.processing.silver_to_gold import (
+    run_silver_to_gold
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +44,7 @@ def utc_now():
 # ---------------------------------------------------------------------------
 # BLOCK 01: Discover source files
 # ---------------------------------------------------------------------------
-def discover_files(settings, sources):
+def discover_files(settings: Settings, sources: list[dict]):
     """Discover incoming files using registered source configurations."""
 
     deliveries = []
@@ -59,19 +65,29 @@ def discover_files(settings, sources):
 # ---------------------------------------------------------------------------
 # BLOCK 02: Pipeline execution
 # ---------------------------------------------------------------------------
-def run_pipeline(settings, args):
+def run_pipeline(settings: Settings, args) -> int:
     """Execute pipeline stages using shared runtime resources."""
+
+    # -----------------------------------------------------------------------
+    # STEP 01: Pipeline initialization
+    # -----------------------------------------------------------------------
 
     run_id = new_run_id()
     spark = None
 
-    # Create required runtime directories.
+    # Determine the final stage requested through the CLI.
+    if args.command == "ingest":
+        stop_after = "ingest"
+    else:
+        stop_after = args.stop_after
+
+    # Create runtime directories.
     for folder in settings.all_runtime_dirs():
         folder.mkdir(parents=True, exist_ok=True)
 
     with connect(settings) as con:
 
-        # Register the pipeline execution.
+        # Register the current pipeline execution.
         audit.start_run(
             con,
             run_id=run_id,
@@ -79,14 +95,22 @@ def run_pipeline(settings, args):
             command=args.command
         )
 
+        logger.info("Pipeline run started: %s", run_id)
+
         try:
 
-            # Load active source configurations.
+            # ---------------------------------------------------------------
+            # STEP 02: Load source configurations
+            # ---------------------------------------------------------------
+
             sources = get_enabled_sources(
                 load_sources(settings.sources_config_path)
             )
 
-            # Discover files or process a specific CLI delivery.
+            # ---------------------------------------------------------------
+            # STEP 03: Identify incoming source files
+            # ---------------------------------------------------------------
+
             if args.command == "ingest":
 
                 source_lookup = {
@@ -107,16 +131,21 @@ def run_pipeline(settings, args):
                 ]
 
             else:
+
                 deliveries = discover_files(settings, sources)
 
             if not deliveries:
                 logger.warning("No incoming files found.")
 
-            # ---------------------------------------------------------------
+            # ===============================================================
             # STAGE 01: Source -> Landing -> Bronze
-            # ---------------------------------------------------------------
+            # ===============================================================
+
+            logger.info("Starting Stage 01: Ingestion")
+
             for source, file_path in deliveries:
 
+                # Archive the source file and register the batch.
                 batch = source_to_landing.land_file(
                     con,
                     settings,
@@ -125,14 +154,15 @@ def run_pipeline(settings, args):
                     run_id
                 )
 
-                # Skip previously processed batches.
+                # Skip batches already processed into Bronze.
                 if batch["status"] in ("COMMITTED", "QUARANTINED"):
                     continue
 
-                # Initialize Spark once and reuse it across processing stages.
+                # Initialize Spark only when required.
                 if spark is None:
                     spark = create_spark_session()
 
+                # Read Landing data and persist Bronze Parquet.
                 landing_to_bronze.load_batch(
                     con,
                     spark,
@@ -142,9 +172,54 @@ def run_pipeline(settings, args):
                     run_id
                 )
 
-            # STAGE 02: Bronze -> Silver (pending)
-            # STAGE 03: Silver -> Gold (pending)
-            # STAGE 04: Embeddings and exports (pending)
+            logger.info("Stage 01: Ingestion completed")
+
+            # ===============================================================
+            # STAGE 02: Bronze -> Silver
+            # ===============================================================
+
+            if stop_after != "ingest":
+
+                logger.info("Starting Stage 02: Bronze to Silver")
+
+                # Bronze may have skipped all previously committed batches.
+                # Initialize Spark if it was not required during ingestion.
+                if spark is None:
+                    spark = create_spark_session()
+
+                run_bronze_to_silver(
+                    con,
+                    spark,
+                    settings,
+                    sources,
+                    run_id
+                )
+
+                logger.info("Stage 02: Bronze to Silver completed")
+
+            # ===============================================================
+            # STAGE 03: Silver -> Gold
+            # ===============================================================
+
+            if stop_after == "gold":
+                logger.info("Starting Stage 03: Silver to Gold")
+
+                run_silver_to_gold(
+                    con,
+                    run_id
+                )
+
+                logger.info("Stage 03: Silver to Gold completed")
+
+            # ===============================================================
+            # STAGE 04: Embeddings and CSV exports
+            # ===============================================================
+
+            # Pending implementation.
+
+            # ===============================================================
+            # STEP 04: Finalize successful execution
+            # ===============================================================
 
             audit.finish_run(
                 con,
@@ -154,12 +229,17 @@ def run_pipeline(settings, args):
                 finished_at=utc_now()
             )
 
-            logger.info("Ingestion run %s completed", run_id)
+            logger.info(
+                "Pipeline run %s completed through %s",
+                run_id,
+                stop_after
+            )
 
             return 0
 
         except Exception as exc:
 
+            # Record pipeline failure and preserve the error details.
             logger.exception("Pipeline run failed: %s", run_id)
 
             audit.finish_run(
@@ -174,9 +254,13 @@ def run_pipeline(settings, args):
 
         finally:
 
+            # Release the shared SparkSession after pipeline execution.
+            # DuckDB cleanup is managed by the connection context manager.
             if spark is not None:
+
                 try:
                     spark.stop()
+
                 except Exception:
                     logger.exception("Spark cleanup failed")
 
@@ -200,12 +284,14 @@ def main():
         required=True
     )
 
-    # Execute the pipeline.
+    # Execute the pipeline up to the requested stage.
     run_parser = commands.add_parser("run")
 
     run_parser.add_argument(
         "--stop-after",
-        choices=["ingest"]
+        choices=["ingest", "silver", "gold"],
+        default="gold",
+        help="Final pipeline stage to execute"
     )
 
     # Process an individual source file.
@@ -226,6 +312,7 @@ def main():
 
     settings = Settings.from_env()
 
+    # Status reporting does not require Spark.
     if args.command == "status":
 
         with connect(settings) as con:

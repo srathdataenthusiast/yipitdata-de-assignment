@@ -5,6 +5,9 @@ import shutil
 from pathlib import Path
 import json
 from uuid import uuid4
+from pyspark.sql import DataFrame
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
 from pyspark.sql import SparkSession, DataFrame
 
 
@@ -30,6 +33,7 @@ def create_spark_session() -> SparkSession:
         .master("local[2]")
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.shuffle.partitions", "4")
+        .config("spark.sql.legacy.timeParserPolicy", "CORRECTED")
         .getOrCreate()
     )
 
@@ -185,9 +189,6 @@ def read_source_file(
 # ---------------------------------------------------------------------------
 # BLOCK 06: Parquet File Writer
 # ---------------------------------------------------------------------------
-# ---------------------------------------------------------------------------
-# BLOCK 06: Parquet File Writer
-# ---------------------------------------------------------------------------
 def write_parquet(df: DataFrame, target_path: Path) -> int:
     """
     Persist a Spark DataFrame into Parquet and return the
@@ -214,3 +215,15 @@ def write_parquet(df: DataFrame, target_path: Path) -> int:
 
     # Read the persisted dataset to verify the target record count.
     return df.sparkSession.read.parquet(str(target_path)).count()
+
+# ---------------------------------------------------------------------------
+# BLOCK 07: Parquet File Writer
+# ---------------------------------------------------------------------------
+
+def read_parquet(
+    spark: SparkSession,
+    paths: list[str]
+) -> DataFrame:
+    """Read multiple Parquet batch paths into a single DataFrame."""
+
+    return spark.read.parquet(*paths)
