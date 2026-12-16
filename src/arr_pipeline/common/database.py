@@ -118,6 +118,7 @@ def transaction(con: duckdb.DuckDBPyConnection):
         # Propagate the failure so the pipeline can handle and audit it.
         raise
 
+
 # ---------------------------------------------------------------------------
 # BLOCK 03: Write to DuckDb from Spark
 # ---------------------------------------------------------------------------

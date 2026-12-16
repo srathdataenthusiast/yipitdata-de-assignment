@@ -335,7 +335,6 @@ def status_report(con: duckdb.DuckDBPyConnection) -> str:
 
 
 def get_batch_date(con, batch_id: str):
-
     """Get the original batch date to reuse the same Bronze location during retries."""
 
     result = con.execute(
@@ -352,15 +351,16 @@ def get_batch_date(con, batch_id: str):
 
     return result[0]
 
+
 # ---------------------------------------------------------------------------
 # BLOCK 09: Retrieve batch paths for a registered source
 # ---------------------------------------------------------------------------
 def get_batch_paths(
-    con,
-    settings,
-    source: dict,
-    layer: str,
-    status: str
+        con,
+        settings,
+        source: dict,
+        layer: str,
+        status: str
 ) -> list[str]:
     """Retrieve file or directory paths for a source and processing status."""
 
@@ -398,7 +398,6 @@ def get_batch_paths(
         bronze_root = settings.root / source["target"]["path"]
 
         for batch_id, ingest_date, landing_path in batches:
-
             path = f"{bronze_root}/ingest_date={ingest_date}/batch_id={batch_id}"
             paths.append(path)
 

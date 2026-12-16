@@ -216,13 +216,14 @@ def write_parquet(df: DataFrame, target_path: Path) -> int:
     # Read the persisted dataset to verify the target record count.
     return df.sparkSession.read.parquet(str(target_path)).count()
 
+
 # ---------------------------------------------------------------------------
 # BLOCK 07: Parquet File Writer
 # ---------------------------------------------------------------------------
 
 def read_parquet(
-    spark: SparkSession,
-    paths: list[str]
+        spark: SparkSession,
+        paths: list[str]
 ) -> DataFrame:
     """Read multiple Parquet batch paths into a single DataFrame."""
 
