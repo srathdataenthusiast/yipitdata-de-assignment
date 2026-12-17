@@ -32,3 +32,8 @@ outputs/embeddings/
 htmlcov/
 .ipynb_checkpoints/
 src/arr_pipeline/processing/test.ipynb
+
+# SQL orchestration runtime directories
+data/workload_inbox/
+data/workload_landing/
+data/workload_quarantine/
